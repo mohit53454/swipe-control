@@ -58,7 +58,8 @@ class TrackingService : Service() {
     private val camera = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val owner = TrackingOwner()
-    private val engine = SwipeEngine()
+    private val detector = FaceMotionSwipeDetector()
+    private var lastFaceAt = 0L
     private lateinit var settings: Settings
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
@@ -174,11 +175,16 @@ class TrackingService : Service() {
                     .detect(it, start)
                 var swipe: Swipe? = null
                 if (face != null) {
-                    engine.sensitivity = settings.sensitivity
-                    val x = if (settings.reverseHorizontal) -face[0] else face[0]
-                    val y = if (settings.reverseVertical) -face[1] else face[1]
-                    swipe = engine.update(x, y, start.toDouble())
+                    if (start - lastFaceAt > LOST_FACE_MS) detector.reset()
+                    lastFaceAt = start
+                    swipe = detect(face, start)
                     if (swipe != null) send(swipe)
+                    // One line per frame, to replay and tune with real movements.
+                    Log.d(
+                        TRACE, "t=$start x=%.4f y=%.4f ms=%d %s".format(
+                            face[0], face[1], SystemClock.elapsedRealtime() - start, swipe ?: ""
+                        )
+                    )
                 }
                 publish(face != null, swipe, start)
             } catch (t: Throwable) {
@@ -186,6 +192,24 @@ class TrackingService : Service() {
                 state = state.copy(error = "Tracking error: ${t.message}")
             }
         }
+    }
+
+    /** Works in screen pixels, the units the detector was tuned in. */
+    private fun detect(face: DoubleArray, now: Long): Swipe? {
+        // Sensitivity 5 is exactly the tuned distances.
+        val scale = 1.5 - (settings.sensitivity - 1) * 0.125
+        detector.triggerPx = 115.0 * scale
+        detector.earlyTriggerPx = 72.0 * scale
+        detector.veryEarlyTriggerPx = 52.0 * scale
+        detector.returnPx = 85.0 * scale
+        detector.rearmPx = 42.0 * scale
+        // The portrait size, also while a landscape game is in front.
+        val screen = resources.displayMetrics
+        var x = face[0] * minOf(screen.widthPixels, screen.heightPixels)
+        var y = face[1] * maxOf(screen.widthPixels, screen.heightPixels)
+        if (settings.reverseHorizontal) x = -x
+        if (settings.reverseVertical) y = -y
+        return detector.update(x, y, now.toDouble())
     }
 
     private fun publish(face: Boolean, swipe: Swipe?, start: Long) {
@@ -201,8 +225,8 @@ class TrackingService : Service() {
         state = State(
             running = true,
             face = face,
-            offsetX = if (face) engine.offsetX.toFloat() else 0f,
-            offsetY = if (face) engine.offsetY.toFloat() else 0f,
+            offsetX = if (face) (detector.debugDx / detector.triggerPx).toFloat() else 0f,
+            offsetY = if (face) (detector.debugDy / detector.triggerPx).toFloat() else 0f,
             fps = fps,
             processingMs = (now - start).toInt(),
             swipes = old.swipes + if (swipe != null) 1 else 0,
@@ -289,6 +313,8 @@ class TrackingService : Service() {
         private const val ACTION_STOP = "com.swipecontrol.app.STOP"
         private const val WATCHDOG_MS = 2000L
         private const val STALE_MS = 5000L
+        private const val LOST_FACE_MS = 500L
+        private const val TRACE = "SwipeTrace"
 
         @Volatile
         var state = State()

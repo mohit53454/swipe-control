@@ -69,9 +69,9 @@ class SwipeAccessibilityService : AccessibilityService() {
     }
 
     companion object {
-        /** Short and long enough for games to read it as a flick. */
-        private const val DURATION_MS = 60L
-        private const val REACH = 0.35f
+        /** The values GazeTap used. */
+        private const val DURATION_MS = 120L
+        private const val REACH = 0.30f
 
         /** Only set inside the `:gestures` process. */
         @Volatile

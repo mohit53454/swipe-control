@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Swipe Control</string>
-    <string name="help">Turn or nod your head quickly, then come back to the middle.</string>
+    <string name="help">Move your head quickly left, right, up or down, then come back to the middle.</string>
     <string name="start">Start</string>
     <string name="stop">Stop</string>
     <string name="gestures_enable">Enable swiping in other apps</string>

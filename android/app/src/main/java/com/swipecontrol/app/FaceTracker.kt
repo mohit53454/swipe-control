@@ -27,7 +27,10 @@ class FaceTracker(private val context: Context) {
     private var frame: Bitmap? = null
     private var lastTimestamp = 0L
 
-    /** @return head direction [x, y], or null when there is no face. */
+    /**
+     * @return centre of the whole face as fractions of the picture, x mirrored so that moving to the
+     * user's right is positive; null when there is no face.
+     */
     fun detect(image: ImageProxy, timestampMs: Long): DoubleArray? {
         val plane = image.planes[0]
         // Rows can be padded, so the bitmap may be slightly wider than the picture.
@@ -57,16 +60,13 @@ class FaceTracker(private val context: Context) {
         }
         if (faces.isEmpty()) return null
         val face = faces[0]
-        val w = image.width.toFloat()
-        val h = height.toFloat()
-        val right = face[RIGHT_EYE_OUTER]
-        val left = face[LEFT_EYE_OUTER]
-        val nose = face[NOSE_TIP]
-        return HeadDirection.of(
-            right.x() * w, right.y() * h,
-            left.x() * w, left.y() * h,
-            nose.x() * w, nose.y() * h,
-        )
+        var x = 0.0
+        var y = 0.0
+        for (i in CENTRE_LANDMARKS) {
+            x += face[i].x()
+            y += face[i].y()
+        }
+        return doubleArrayOf(1.0 - x / CENTRE_LANDMARKS.size, y / CENTRE_LANDMARKS.size)
     }
 
     fun close() = landmarker.close()
@@ -88,8 +88,14 @@ class FaceTracker(private val context: Context) {
 
     private companion object {
         const val TAG = "FaceTracker"
-        const val NOSE_TIP = 1
-        const val RIGHT_EYE_OUTER = 33
-        const val LEFT_EYE_OUTER = 263
+        // Nose, forehead, chin and jaw, cheeks, eyes and mouth: the whole face.
+        val CENTRE_LANDMARKS = intArrayOf(
+            1, 2, 4, 5, 6, 8, 9, 10, 151, 152, 168, 197, 195,
+            33, 133, 160, 159, 158, 157, 173, 144, 145, 153,
+            362, 263, 387, 386, 385, 384, 398, 373, 374, 380,
+            61, 291, 0, 17, 84, 181, 314, 405, 321, 375,
+            234, 454, 93, 132, 58, 172, 136, 150, 149, 176, 148, 152,
+            361, 288, 397, 365, 379, 378, 400, 377,
+        )
     }
 }
