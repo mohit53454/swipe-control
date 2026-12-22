@@ -8,11 +8,10 @@ This project was previously GazeTap (eye cursor and head swipes). That version i
 
 ## How it works
 
-- Front camera at about 480×360 and 30 fps, MediaPipe Face Landmarker (GPU, CPU fallback).
-- Direction comes from where the nose points relative to the eyes, so moving your body or the phone
-  does not count as a swipe.
-- A quick movement fires before it is finished. One movement gives one swipe: come back towards the
-  middle to do the next. Slow drifting only moves the resting position.
+- Front camera at about 480×360, asking for 30 fps.
+- **Fast tracking** (default) uses a small face detector. Turn it off to use the full face mesh.
+- Swipes come from movement of the whole face, using the detector tuned in GazeTap: a quick movement
+  fires early, and you come back towards the middle before the next one.
 - Tracking runs in a foreground service, gestures in a separate accessibility process.
 
 ## Use
@@ -27,6 +26,8 @@ This project was previously GazeTap (eye cursor and head swipes). That version i
 
 1. Download
    [face_landmarker.task](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task)
+   and
+   [blaze_face_short_range.tflite](https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite)
    into `android/app/src/main/assets/`.
 2. Optional release signing: create `android/keystore.properties` with `storeFile`, `storePassword`,
    `keyAlias` and `keyPassword`. Without it the debug key is used.

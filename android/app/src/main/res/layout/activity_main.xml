@@ -71,6 +71,12 @@
             android:max="9" />
 
         <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/fastTracking"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/fast_tracking" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/reverseHorizontal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

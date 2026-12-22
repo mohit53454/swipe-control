@@ -18,6 +18,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import android.util.Range
@@ -63,7 +64,8 @@ class TrackingService : Service() {
     private lateinit var settings: Settings
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
-    private var tracker: FaceTracker? = null // camera thread only
+    private var tracker: Tracker? = null // camera thread only
+    private var trackerIsFast = false // camera thread only
     private var gestures: Messenger? = null
     private var screenOn = true
 
@@ -167,12 +169,13 @@ class TrackingService : Service() {
     }
 
     private fun analyze(image: ImageProxy) {
+        // Ask the system to schedule this thread like screen drawing: late frames are late swipes.
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
         image.use {
             try {
                 val start = SystemClock.elapsedRealtime()
                 lastFrameAt = start
-                val face = (tracker ?: FaceTracker(applicationContext).also { tracker = it })
-                    .detect(it, start)
+                val face = tracker().detect(it, start)
                 var swipe: Swipe? = null
                 if (face != null) {
                     if (start - lastFaceAt > LOST_FACE_MS) detector.reset()
@@ -181,8 +184,9 @@ class TrackingService : Service() {
                     if (swipe != null) send(swipe)
                     // One line per frame, to replay and tune with real movements.
                     Log.d(
-                        TRACE, "t=$start x=%.4f y=%.4f ms=%d %s".format(
-                            face[0], face[1], SystemClock.elapsedRealtime() - start, swipe ?: ""
+                        TRACE, "t=$start x=%.4f y=%.4f ms=%d f=%d %s".format(
+                            face[0], face[1], SystemClock.elapsedRealtime() - start,
+                            if (trackerIsFast) 1 else 0, swipe ?: ""
                         )
                     )
                 }
@@ -192,6 +196,17 @@ class TrackingService : Service() {
                 state = state.copy(error = "Tracking error: ${t.message}")
             }
         }
+    }
+
+    /** The tracker the user has chosen, rebuilt when the choice changes. */
+    private fun tracker(): Tracker {
+        val fast = settings.fastTracking
+        tracker?.let { if (fast == trackerIsFast) return it else it.close() }
+        tracker = null
+        detector.reset()
+        trackerIsFast = fast
+        return (if (fast) FastTracker(applicationContext) else FaceTracker(applicationContext))
+            .also { tracker = it }
     }
 
     /** Works in screen pixels, the units the detector was tuned in. */

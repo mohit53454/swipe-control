@@ -1,7 +1,7 @@
 package com.swipecontrol.app
 
 import android.content.Context
-import android.graphics.Bitmap
+import android.os.SystemClock
 import android.util.Log
 import androidx.camera.core.ImageProxy
 import com.google.mediapipe.framework.image.BitmapImageBuilder
@@ -14,51 +14,42 @@ import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
  * MediaPipe face landmarks, run synchronously on the camera thread. Create, use and close it on that
  * one thread: the GPU delegate requires it, and no result can arrive after it is closed.
  */
-class FaceTracker(private val context: Context) {
+class FaceTracker(private val context: Context) : Tracker {
+    // Which is faster differs a lot between phones, so both are timed on real frames with a face,
+    // and the faster one is kept.
     private var onGpu = true
+    private var choosing = true
+    private val gpuTimes = mutableListOf<Long>()
+    private val cpuTimes = mutableListOf<Long>()
     private var landmarker: FaceLandmarker =
         try {
             create(Delegate.GPU)
         } catch (e: RuntimeException) {
             Log.w(TAG, "GPU not available, using the CPU", e)
-            onGpu = false
+            useCpuOnly()
             create(Delegate.CPU)
         }
-    private var frame: Bitmap? = null
+    private val frames = FrameBitmap()
     private var lastTimestamp = 0L
 
-    /**
-     * @return centre of the whole face as fractions of the picture, x mirrored so that moving to the
-     * user's right is positive; null when there is no face.
-     */
-    fun detect(image: ImageProxy, timestampMs: Long): DoubleArray? {
-        val plane = image.planes[0]
-        // Rows can be padded, so the bitmap may be slightly wider than the picture.
-        val width = plane.rowStride / plane.pixelStride
-        val height = image.height
-        var bitmap = frame
-        if (bitmap == null || bitmap.width != width || bitmap.height != height) {
-            bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            frame = bitmap
-        }
-        bitmap.copyPixelsFromBuffer(plane.buffer.apply { rewind() })
-        val picture = if (width == image.width) bitmap
-        else Bitmap.createBitmap(bitmap, 0, 0, image.width, height)
+    override fun detect(image: ImageProxy, timestampMs: Long): DoubleArray? {
+        val picture = frames.of(image)
 
         lastTimestamp = maxOf(timestampMs, lastTimestamp + 1)
         val input = BitmapImageBuilder(picture).build()
+        val started = SystemClock.elapsedRealtime()
         val faces = try {
             landmarker.detectForVideo(input, lastTimestamp).faceLandmarks()
         } catch (e: RuntimeException) {
             // Some GPUs load the model and then fail on the first frame.
             if (!onGpu) throw e
             Log.w(TAG, "GPU failed while running, switching to the CPU", e)
-            runCatching { landmarker.close() }
-            onGpu = false
-            landmarker = create(Delegate.CPU)
+            useCpuOnly()
+            switchTo(Delegate.CPU)
             return null
         }
         if (faces.isEmpty()) return null
+        if (choosing) compare(SystemClock.elapsedRealtime() - started)
         val face = faces[0]
         var x = 0.0
         var y = 0.0
@@ -69,7 +60,37 @@ class FaceTracker(private val context: Context) {
         return doubleArrayOf(1.0 - x / CENTRE_LANDMARKS.size, y / CENTRE_LANDMARKS.size)
     }
 
-    fun close() = landmarker.close()
+    override fun close() = landmarker.close()
+
+    private fun useCpuOnly() {
+        onGpu = false
+        choosing = false
+    }
+
+    private fun switchTo(delegate: Delegate) {
+        runCatching { landmarker.close() }
+        landmarker = create(delegate)
+    }
+
+    private fun compare(ms: Long) {
+        val times = if (onGpu) gpuTimes else cpuTimes
+        times += ms
+        if (times.size < SAMPLES) return
+        if (onGpu) {
+            onGpu = false
+            switchTo(Delegate.CPU)
+            return
+        }
+        choosing = false
+        // The first frames after loading a model are slow, the median ignores them.
+        val gpu = gpuTimes.sorted()[SAMPLES / 2]
+        val cpu = cpuTimes.sorted()[SAMPLES / 2]
+        Log.i(TAG, "median per frame: GPU $gpu ms, CPU $cpu ms")
+        if (gpu < cpu) {
+            onGpu = true
+            switchTo(Delegate.GPU)
+        }
+    }
 
     private fun create(delegate: Delegate): FaceLandmarker =
         FaceLandmarker.createFromOptions(
@@ -88,6 +109,7 @@ class FaceTracker(private val context: Context) {
 
     private companion object {
         const val TAG = "FaceTracker"
+        const val SAMPLES = 25
         // Nose, forehead, chin and jaw, cheeks, eyes and mouth: the whole face.
         val CENTRE_LANDMARKS = intArrayOf(
             1, 2, 4, 5, 6, 8, 9, 10, 151, 152, 168, 197, 195,

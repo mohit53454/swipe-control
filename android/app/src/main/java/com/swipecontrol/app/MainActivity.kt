@@ -74,6 +74,8 @@ class MainActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(bar: SeekBar) = Unit
             override fun onStopTrackingTouch(bar: SeekBar) = Unit
         })
+        view.fastTracking.isChecked = settings.fastTracking
+        view.fastTracking.setOnCheckedChangeListener { _, on -> settings.fastTracking = on }
         view.reverseHorizontal.isChecked = settings.reverseHorizontal
         view.reverseHorizontal.setOnCheckedChangeListener { _, on -> settings.reverseHorizontal = on }
         view.reverseVertical.isChecked = settings.reverseVertical

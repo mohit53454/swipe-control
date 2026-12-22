@@ -10,6 +10,10 @@ class Settings(context: Context) {
         get() = prefs.getInt("sensitivity", 5)
         set(value) = prefs.edit().putInt("sensitivity", value).apply()
 
+    var fastTracking: Boolean
+        get() = prefs.getBoolean("fast", true)
+        set(value) = prefs.edit().putBoolean("fast", value).apply()
+
     var reverseHorizontal: Boolean
         get() = prefs.getBoolean("reverse_x", false)
         set(value) = prefs.edit().putBoolean("reverse_x", value).apply()

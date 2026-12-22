@@ -7,6 +7,7 @@
     <string name="gestures_enable">Enable swiping in other apps</string>
     <string name="gestures_ready">Swiping in other apps: enabled</string>
     <string name="sensitivity">Sensitivity: %1$d of 10</string>
+    <string name="fast_tracking">Fast tracking</string>
     <string name="reverse_horizontal">Reverse left and right</string>
     <string name="reverse_vertical">Reverse up and down</string>
     <string name="status_off">Off</string>

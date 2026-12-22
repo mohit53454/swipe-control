@@ -19,8 +19,8 @@ android {
         applicationId = "com.swipecontrol.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 4
+        versionName = "1.3.0"
         ndk { abiFilters += "arm64-v8a" }
     }
 
@@ -49,7 +49,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { viewBinding = true }
-    androidResources { noCompress += "task" }
+    androidResources { noCompress += listOf("task", "tflite") }
     packaging { jniLibs { useLegacyPackaging = true } }
 }
 
