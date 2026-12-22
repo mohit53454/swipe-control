@@ -44,6 +44,10 @@ class FaceMotionSwipeDetector(
     var minEarlyAxisDominance: Double = 1.45,
     /** If disarmed and settled away from center this long, recenter here (recover from lost/stale center). */
     var lostCenterMs: Double = 320.0,
+    /** For this long after a swipe, the opposite direction needs a bigger movement. */
+    var reboundMs: Double = 900.0,
+    /** That bigger movement, as a multiple of [triggerPx]. */
+    var reboundScale: Double = 1.3,
 ) {
     // --- 1€ filter (adaptive low-pass) for smooth + responsive input ---
     private var minCutoff = 1.25
@@ -65,6 +69,7 @@ class FaceMotionSwipeDetector(
     private var farSettledSince = Double.NaN
     private var peakOutwardSpeed = 0.0
     private var peakSpeedAway = 0.0
+    private var lastDir: Swipe? = null
 
     // Debug snapshot
     @Volatile var debugDist: Double = 0.0
@@ -252,6 +257,17 @@ class FaceMotionSwipeDetector(
             if (dy < 0) Swipe.UP else Swipe.DOWN
         }
 
+        // Swinging past the middle on the way back must not swipe the other way.
+        val opposite = when (lastDir) {
+            Swipe.LEFT -> Swipe.RIGHT
+            Swipe.RIGHT -> Swipe.LEFT
+            Swipe.UP -> Swipe.DOWN
+            Swipe.DOWN -> Swipe.UP
+            null -> null
+        }
+        if (dir == opposite && tsMs - lastEmitMs < reboundMs && dist < triggerPx * reboundScale) return null
+
+        lastDir = dir
         lastEmitMs = tsMs
         armed = false
         farSettledSince = Double.NaN
@@ -270,6 +286,7 @@ class FaceMotionSwipeDetector(
         lastT = Double.NaN
         stableSince = Double.NaN
         lastEmitMs = Double.NaN
+        lastDir = null
         armed = true
         farSettledSince = Double.NaN
         peakSpeedAway = 0.0

@@ -33,4 +33,14 @@ class FaceMotionSwipeDetectorTest {
         }
         assertEquals(listOf(Swipe.RIGHT, Swipe.LEFT, Swipe.DOWN, Swipe.UP), swipes)
     }
+
+    @Test
+    fun aSmallSwingPastTheMiddleDoesNotSwipeBack() {
+        move(600.0, 1300.0, 600)
+        move(760.0, 1300.0, 165)
+        move(760.0, 1300.0, 400)
+        move(520.0, 1300.0, 250)
+        move(600.0, 1300.0, 200)
+        assertEquals(listOf(Swipe.RIGHT), swipes)
+    }
 }
