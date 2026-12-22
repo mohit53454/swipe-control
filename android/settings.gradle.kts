@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "GazeTap"
+rootProject.name = "SwipeControl"
 include(":app")

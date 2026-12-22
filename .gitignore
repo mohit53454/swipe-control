@@ -29,3 +29,4 @@ android/keystore/
 
 # Large/model assets (download separately if needed)
 android/app/src/main/assets/face_landmarker.task
+android/keystore.properties
